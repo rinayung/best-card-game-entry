@@ -1,0 +1,792 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Lantern Duel — a trick-taking card game</title>
+<style>
+  :root{
+    --ink:#f7ead2; --ink-dim:#cdbb96; --gold:#ffb347; --gold2:#ff7847;
+    --panel:rgba(24,16,38,.78); --panel2:rgba(38,24,58,.85); --line:rgba(255,179,71,.35);
+    --ember:#ff6b4a; --tide:#4ab3ff; --grove:#5fd97a; --star:#ffd34a;
+    --card-w:104px; --card-h:146px;
+  }
+  *{box-sizing:border-box; margin:0; padding:0; -webkit-tap-highlight-color:transparent}
+  html,body{height:100%}
+  body{
+    font-family:Georgia,'Times New Roman',serif; color:var(--ink); overflow:hidden;
+    background:
+      radial-gradient(1100px 520px at 50% -8%, #4a2a6e 0%, transparent 60%),
+      radial-gradient(900px 600px at 88% 108%, #173a4d 0%, transparent 55%),
+      radial-gradient(700px 500px at 6% 100%, #3d1f3a 0%, transparent 55%),
+      linear-gradient(180deg,#19102e 0%,#22153e 46%,#150d28 100%);
+  }
+  #stars{position:fixed; inset:0; pointer-events:none; opacity:.85}
+  #app{position:relative; height:100%; display:flex; flex-direction:column; padding:14px 20px 16px; gap:10px; max-width:1400px; margin:0 auto}
+  header{display:flex; align-items:center; gap:18px}
+  h1{font-size:34px; letter-spacing:.14em; font-weight:700; text-transform:uppercase;
+     background:linear-gradient(180deg,#ffe9b8,#ffb347 60%,#ff7847); -webkit-background-clip:text; background-clip:text; color:transparent;
+     text-shadow:0 0 34px rgba(255,150,60,.0); white-space:nowrap}
+  .tagline{color:var(--ink-dim); font-style:italic; font-size:15px}
+  .spacer{flex:1}
+  .lanterns{display:flex; align-items:center; gap:8px; background:var(--panel); border:1px solid var(--line);
+            border-radius:999px; padding:7px 16px; font-size:15px}
+  .lanterns .who{color:var(--ink-dim); font-size:13px; letter-spacing:.08em; text-transform:uppercase}
+  .lamp{font-size:21px; filter:grayscale(.85) brightness(.75); opacity:.5; transition:filter .5s, transform .5s, opacity .5s}
+  .lamp.lit{filter:none; opacity:1; transform:scale(1.14); text-shadow:0 0 18px rgba(255,170,60,.95)}
+  button{font-family:inherit; cursor:pointer; border:1px solid var(--line); color:var(--ink);
+         background:linear-gradient(180deg,rgba(90,55,120,.9),rgba(52,30,82,.95));
+         border-radius:10px; padding:9px 16px; font-size:15px; transition:transform .12s, box-shadow .12s, filter .12s}
+  button:hover{filter:brightness(1.18); box-shadow:0 4px 18px rgba(255,150,60,.25)}
+  button:active{transform:translateY(1px)}
+  button.primary{background:linear-gradient(180deg,#ffb347,#ff7847); color:#3a1c05; font-weight:700; border-color:#ffd9a0;
+                 box-shadow:0 6px 24px rgba(255,140,60,.45)}
+  main{flex:1; display:grid; grid-template-columns:272px 1fr; gap:16px; min-height:0}
+  #side{background:var(--panel); border:1px solid var(--line); border-radius:18px; padding:18px; display:flex; flex-direction:column; gap:14px}
+  #side h2{font-size:15px; letter-spacing:.16em; text-transform:uppercase; color:var(--gold); font-weight:700}
+  .stat{display:flex; justify-content:space-between; align-items:baseline; border-bottom:1px dashed rgba(255,179,71,.18); padding-bottom:7px}
+  .stat .k{color:var(--ink-dim); font-size:14px}
+  .stat .v{font-size:21px; font-weight:700}
+  #trumpBox{display:flex; align-items:center; gap:12px; background:var(--panel2); border:1px solid var(--line); border-radius:14px; padding:10px 14px}
+  #trumpIcon{font-size:38px; line-height:1}
+  #trumpName{font-size:19px; font-weight:700}
+  #trumpSub{color:var(--ink-dim); font-size:13px}
+  #log{flex:1; overflow:hidden; display:flex; flex-direction:column; gap:6px; font-size:14px; color:var(--ink-dim); min-height:70px}
+  #log div{opacity:.55} #log div:first-child{opacity:1; color:var(--ink)}
+  .sideBtns{display:grid; grid-template-columns:1fr 1fr; gap:9px}
+  #table{position:relative; border-radius:26px; border:1px solid rgba(255,179,71,.28);
+    background:
+      radial-gradient(760px 420px at 50% 44%, rgba(46,110,86,.85), rgba(24,70,58,.92) 62%, rgba(14,44,40,.97) 100%);
+    box-shadow:inset 0 0 90px rgba(0,0,0,.55), 0 18px 50px rgba(0,0,0,.45);
+    display:flex; flex-direction:column; align-items:center; justify-content:space-between; padding:18px 24px 20px; min-height:0}
+  .seat{display:flex; flex-direction:column; align-items:center; gap:8px; width:100%}
+  .seatName{display:flex; gap:10px; align-items:center; font-size:16px; letter-spacing:.06em}
+  .seatName .avatar{font-size:24px}
+  .seatName .score{background:rgba(0,0,0,.35); border:1px solid var(--line); padding:2px 12px; border-radius:999px; font-weight:700}
+  .seatName .turn{color:var(--gold); font-size:13px; text-transform:uppercase; letter-spacing:.14em; min-width:86px}
+  .hand{display:flex; justify-content:center; align-items:flex-end; min-height:calc(var(--card-h) + 16px)}
+  .hand .card{margin:0 -8px}
+  .sideBtns button{white-space:nowrap; font-size:14px; padding:9px 8px}
+  #oppHand{min-height:96px}
+  #oppHand .card{--card-w:66px; --card-h:94px; margin:0 -9px}
+  #trickZone{display:flex; align-items:center; gap:54px; min-height:calc(var(--card-h) + 30px)}
+  .slot{display:flex; flex-direction:column; align-items:center; gap:7px}
+  .slot .cap{font-size:12px; letter-spacing:.16em; text-transform:uppercase; color:rgba(247,234,210,.75)}
+  .slotBox{width:var(--card-w); height:var(--card-h); border:2px dashed rgba(255,220,170,.35); border-radius:14px;
+           display:flex; align-items:center; justify-content:center; color:rgba(247,234,210,.4); font-size:30px}
+  #vs{font-size:22px; font-style:italic; color:var(--gold); text-shadow:0 0 16px rgba(255,160,60,.7)}
+  #message{font-size:19px; font-style:italic; text-align:center; min-height:26px; text-shadow:0 2px 10px rgba(0,0,0,.6)}
+  .card{width:var(--card-w); height:var(--card-h); border-radius:13px; position:relative; flex:none;
+        background:linear-gradient(160deg,#fffaf0,#f3e5c8 70%,#e8d5ae); color:#33241a;
+        box-shadow:0 10px 22px rgba(0,0,0,.45), inset 0 0 0 1px rgba(120,85,40,.35);
+        transition:transform .18s ease, box-shadow .18s ease, filter .18s ease; user-select:none}
+  .card .corner{position:absolute; top:7px; left:9px; text-align:center; line-height:1.02; font-weight:700}
+  .card .corner .r{font-size:21px} .card .corner .s{font-size:16px}
+  .card .corner.br{top:auto; left:auto; bottom:7px; right:9px; transform:rotate(180deg)}
+  .card .pip{position:absolute; inset:0; display:flex; align-items:center; justify-content:center; font-size:52px;
+             filter:drop-shadow(0 3px 5px rgba(0,0,0,.25))}
+  .card .pts{position:absolute; bottom:7px; left:9px; font-size:11px; font-weight:700; color:#8a6a35;
+             background:rgba(255,200,110,.35); border-radius:999px; padding:1px 7px}
+  .card.back{background:
+      repeating-linear-gradient(45deg,rgba(255,179,71,.16) 0 7px,transparent 7px 14px),
+      repeating-linear-gradient(-45deg,rgba(255,179,71,.16) 0 7px,transparent 7px 14px),
+      linear-gradient(160deg,#4a2a6e,#2c1848);
+    box-shadow:0 8px 18px rgba(0,0,0,.45), inset 0 0 0 3px rgba(255,217,160,.5), inset 0 0 0 6px rgba(44,24,72,.9)}
+  .card.back .pip{font-size:34px}
+  #myHand .card{cursor:pointer}
+  #myHand .card.legal{transform:translateY(-14px)}
+  #myHand .card.legal:hover{transform:translateY(-26px) scale(1.045); box-shadow:0 20px 34px rgba(0,0,0,.55),0 0 0 2px var(--gold),0 0 26px rgba(255,170,60,.55); z-index:5}
+  #myHand .card.illegal{filter:brightness(.62) saturate(.6)}
+  #myHand .card.focused{outline:3px solid #fff; outline-offset:2px}
+  .card.winner{box-shadow:0 0 0 3px var(--gold),0 0 38px rgba(255,170,60,.95),0 14px 28px rgba(0,0,0,.5); transform:scale(1.06)}
+  .card.played{animation:dealIn .32s ease both}
+  @keyframes dealIn{from{transform:translateY(26px) scale(.9); opacity:0} to{transform:none; opacity:1}}
+  .shake{animation:shake .32s ease}
+  @keyframes shake{0%,100%{transform:none}25%{transform:translateX(-6px)}75%{transform:translateX(6px)}}
+  .overlay{position:fixed; inset:0; display:flex; align-items:center; justify-content:center; z-index:20;
+           background:rgba(12,7,24,.66); backdrop-filter:blur(3px)}
+  .overlay[hidden]{display:none}
+  .sheet{width:min(640px,92vw); background:linear-gradient(170deg,#2c1a4c,#1b1033); border:1px solid var(--line);
+         border-radius:24px; padding:36px 42px; text-align:center; box-shadow:0 30px 80px rgba(0,0,0,.65)}
+  .sheet .big{font-size:56px; line-height:1}
+  .sheet h2{font-size:38px; letter-spacing:.1em; text-transform:uppercase; margin:10px 0 6px;
+            background:linear-gradient(180deg,#ffe9b8,#ff9a47); -webkit-background-clip:text; background-clip:text; color:transparent}
+  .sheet p{color:var(--ink-dim); font-size:16.5px; line-height:1.55; margin:10px 0}
+  .sheet .rules{text-align:left; margin:16px auto 6px; max-width:480px; display:grid; gap:8px; font-size:15.5px; color:var(--ink)}
+  .sheet .rules b{color:var(--gold)}
+  .sheet .cta{margin-top:22px; display:flex; gap:12px; justify-content:center; flex-wrap:wrap}
+  .sheet .cta button{font-size:17px; padding:12px 26px; border-radius:12px}
+  .finalScore{font-size:24px; font-weight:700; margin-top:8px}
+  #confetti{position:fixed; inset:0; pointer-events:none; z-index:30}
+  footer{display:flex; justify-content:space-between; color:rgba(205,187,150,.75); font-size:13px; padding:0 4px}
+  kbd{background:rgba(255,255,255,.12); border:1px solid rgba(255,255,255,.25); border-bottom-width:2px;
+      border-radius:5px; padding:0 6px; font-family:inherit; font-size:12px}
+  @media (max-width:900px){
+    main{grid-template-columns:1fr} #side{display:none}
+    :root{--card-w:76px; --card-h:108px} h1{font-size:24px} .tagline{display:none}
+    #trickZone{gap:26px}
+  }
+</style>
+</head>
+<body>
+<canvas id="stars"></canvas>
+<div id="app">
+  <header>
+    <h1>🏮 Lantern Duel</h1>
+    <div class="tagline">a trick-taking duel under the festival lights</div>
+    <div class="spacer"></div>
+    <div class="lanterns"><span class="who">You</span><span id="myLamps"></span></div>
+    <div class="lanterns"><span class="who">Mira</span><span id="oppLamps"></span></div>
+  </header>
+  <main>
+    <aside id="side">
+      <h2>The Night</h2>
+      <div class="stat"><span class="k">Round</span><span class="v" id="roundStat">– / 5</span></div>
+      <div class="stat"><span class="k">Trick</span><span class="v" id="trickStat">– / 7</span></div>
+      <div class="stat"><span class="k">Your match score</span><span class="v" id="myScore">0</span></div>
+      <div class="stat"><span class="k">Mira's match score</span><span class="v" id="oppScore">0</span></div>
+      <div class="stat"><span class="k">Best match score</span><span class="v" id="bestScore">0</span></div>
+      <div>
+        <h2 style="margin-bottom:9px">Trump Lantern</h2>
+        <div id="trumpBox"><div id="trumpIcon">🏮</div>
+          <div><div id="trumpName">Not lit yet</div><div id="trumpSub">trump beats all</div></div>
+        </div>
+      </div>
+      <div>
+        <h2 style="margin-bottom:9px">Table Talk</h2>
+        <div id="log"></div>
+      </div>
+      <div class="sideBtns">
+        <button id="newBtn">↻ New match</button>
+        <button id="helpBtn">? How to play</button>
+        <button id="soundBtn">🔊 Sound on</button>
+        <button id="hintBtn">💡 Hint</button>
+      </div>
+    </aside>
+    <section id="table">
+      <div class="seat">
+        <div class="seatName"><span class="avatar">🦊</span> Mira, the Lantern Keeper
+          <span class="score" id="oppRound">0</span><span class="turn" id="oppTurn"></span></div>
+        <div class="hand" id="oppHand"></div>
+      </div>
+      <div id="trickZone">
+        <div class="slot"><div class="cap">Mira plays</div><div id="oppSlot"><div class="slotBox">·</div></div></div>
+        <div id="vs">vs</div>
+        <div class="slot"><div class="cap">You play</div><div id="mySlot"><div class="slotBox">·</div></div></div>
+      </div>
+      <div id="message">Light three lanterns before Mira does.</div>
+      <div class="seat">
+        <div class="hand" id="myHand"></div>
+        <div class="seatName"><span class="avatar">🧑‍🎨</span> You
+          <span class="score" id="myRound">0</span><span class="turn" id="myTurn"></span></div>
+      </div>
+    </section>
+  </main>
+  <footer>
+    <div>Click a glowing card to play it · <kbd>1</kbd>–<kbd>7</kbd> play · <kbd>←</kbd><kbd>→</kbd> + <kbd>Enter</kbd> choose · <kbd>H</kbd> hint · <kbd>M</kbd> mute</div>
+    <div>First to light 3 lanterns wins the night</div>
+  </footer>
+</div>
+
+<div class="overlay" id="menuOverlay">
+  <div class="sheet">
+    <div class="big">🏮🦊🏮</div>
+    <h2>Lantern Duel</h2>
+    <p>Festival night, five rounds, one sly fox. Out-play Mira the Lantern Keeper
+       trick by trick — win a round to light a lantern, light three to win the night.</p>
+    <div class="rules">
+      <div>🃏 Each round you both get <b>7 cards</b> and one suit is lit as <b>trump</b>.</div>
+      <div>🎴 The leader plays a card; you must <b>follow that suit</b> if you can.</div>
+      <div>🏆 Highest trump wins the trick, otherwise the highest card of the led suit. Winner leads next.</div>
+      <div>✨ Every trick is worth <b>10</b>, face cards carry bonus points, and a streak of 3+ tricks earns extra.</div>
+      <div>🦊 Mira gets sharper every round. Spend your trumps wisely.</div>
+    </div>
+    <div class="cta"><button class="primary" id="startBtn">Light the first lantern →</button></div>
+  </div>
+</div>
+
+<div class="overlay" id="endOverlay" hidden>
+  <div class="sheet">
+    <div class="big" id="endEmoji">🏮</div>
+    <h2 id="endTitle">The night is yours</h2>
+    <p id="endText"></p>
+    <div class="finalScore" id="endScore"></div>
+    <div class="cta">
+      <button class="primary" id="againBtn">Play another night</button>
+      <button id="closeEndBtn">Admire the table</button>
+    </div>
+  </div>
+</div>
+<canvas id="confetti"></canvas>
+<script>
+'use strict';
+/* Lantern Duel — a solo trick-taking card game against Mira the fox.
+   One self-contained file: no assets, no network. Seeded RNG via ?seed=. */
+const SUITS = [
+  { name:'Ember', icon:'🔥', colour:'#e04a2a' },
+  { name:'Tide',  icon:'🌊', colour:'#2470b8' },
+  { name:'Grove', icon:'🌿', colour:'#2e8b47' },
+  { name:'Star',  icon:'⭐', colour:'#c98a12' },
+];
+const RANKS = [6,7,8,9,10,11,12,13,14];
+const RANK_LABEL = {11:'J',12:'Q',13:'K',14:'A'};
+const CARD_POINTS = {14:5, 13:3, 12:2, 11:1, 10:2};
+const HAND_SIZE = 7, ROUNDS = 5, LANTERNS_TO_WIN = 3, TRICK_POINTS = 10;
+const params = new URLSearchParams(location.search);
+let rngState = (parseInt(params.get('seed') || '', 10) || (Date.now() % 2147483647)) >>> 0;
+function rng(){ // mulberry32 — small, fast, seedable for fair tests and screenshots
+  rngState = (rngState + 0x6D2B79F5) >>> 0;
+  let t = rngState;
+  t = Math.imul(t ^ (t >>> 15), t | 1);
+  t ^= t + Math.imul(t ^ (t >>> 7), t | 61);
+  return ((t ^ (t >>> 14)) >>> 0) / 4294967296;
+}
+const $ = id => document.getElementById(id);
+const rankLabel = r => RANK_LABEL[r] || String(r);
+const cardName = c => rankLabel(c.rank) + ' of ' + SUITS[c.suit].name;
+const cardPoints = c => CARD_POINTS[c.rank] || 0;
+
+const G = {
+  phase:'menu',           // menu | playing | resolving | roundEnd | matchEnd
+  round:0, trick:0, trump:0,
+  myHand:[], oppHand:[], leader:'me', ledCard:null, ledBy:null,
+  myRoundScore:0, oppRoundScore:0, myScore:0, oppScore:0,
+  myLanterns:0, oppLanterns:0, myStreak:0, oppStreak:0,
+  myTricks:0, oppTricks:0, focusIdx:-1, sound:true, busy:false,
+  best: parseInt(localStorage.getItem('lantern-duel-best') || '0', 10) || 0,
+  nightsWon: parseInt(localStorage.getItem('lantern-duel-nights') || '0', 10) || 0,
+};
+
+function buildDeck(){
+  const deck = [];
+  for (let s = 0; s < 4; s++) for (const r of RANKS) deck.push({suit:s, rank:r});
+  for (let i = deck.length - 1; i > 0; i--){
+    const j = Math.floor(rng() * (i + 1));
+    [deck[i], deck[j]] = [deck[j], deck[i]];
+  }
+  return deck;
+}
+const sortHand = hand => hand.sort((a,b) => a.suit - b.suit || b.rank - a.rank);
+
+/* Cards a player may legally play: follow the led suit when able. */
+function legalCards(hand, ledCard){
+  if (!ledCard) return hand.slice();
+  const follow = hand.filter(c => c.suit === ledCard.suit);
+  return follow.length ? follow : hand.slice();
+}
+/* Who wins a trick: highest trump, else highest of the led suit. */
+function trickWinner(leadCard, followCard, trump){
+  if (followCard.suit === trump && leadCard.suit !== trump) return 'follower';
+  if (followCard.suit === leadCard.suit && followCard.rank > leadCard.rank) return 'follower';
+  return 'leader';
+}
+/* Points banked by the trick winner, including streak bonus. */
+function trickValue(leadCard, followCard, winnerStreakAfter){
+  let v = TRICK_POINTS + cardPoints(leadCard) + cardPoints(followCard);
+  if (winnerStreakAfter >= 3) v += (winnerStreakAfter - 2) * 5;
+  return v;
+}
+
+/* Mira's brain. She sharpens each round: early on she sometimes daydreams,
+   later she ducks cheap tricks, wins valuable ones cheaply, hoards trumps
+   and leads her strength. */
+function aiChoose(hand, ledCard, trump, round){
+  const legal = legalCards(hand, ledCard);
+  const byRank = legal.slice().sort((a,b) => a.rank - b.rank);
+  const mistakeChance = Math.max(0, 0.34 - 0.085 * round);
+  if (rng() < mistakeChance) return legal[Math.floor(rng() * legal.length)];
+  if (!ledCard){ // Mira leads
+    const nonTrump = byRank.filter(c => c.suit !== trump);
+    const pool = nonTrump.length ? nonTrump : byRank;
+    // Lead a boss card (Ace/King) to bank points, else probe low from her longest suit.
+    const boss = pool.filter(c => c.rank >= 13);
+    if (boss.length && rng() < 0.75) return boss[boss.length - 1];
+    const counts = {};
+    for (const c of pool) counts[c.suit] = (counts[c.suit] || 0) + 1;
+    const longest = Object.keys(counts).sort((a,b) => counts[b] - counts[a])[0];
+    const inSuit = pool.filter(c => c.suit === Number(longest));
+    return inSuit[0];
+  }
+  // Mira follows: work out the cheapest card that wins, and whether it is worth it.
+  const winners = legal.filter(c => trickWinner(ledCard, c, trump) === 'follower')
+                       .sort((a,b) => (a.suit === trump) - (b.suit === trump) || a.rank - b.rank);
+  const atStake = TRICK_POINTS + cardPoints(ledCard);
+  const cheapWin = winners.find(c => c.suit !== trump);
+  const trumpWin = winners.find(c => c.suit === trump);
+  if (cheapWin && (atStake >= 12 || cheapWin.rank <= 10)) return cheapWin;
+  if (trumpWin && atStake >= 15 && trumpWin.rank <= 11) return trumpWin;   // trump in only for fat tricks
+  if (cheapWin && round >= 4 && atStake >= 10) return cheapWin;            // late rounds: fight harder
+  // Duck: shed the least useful card, keeping trumps and face cards if possible.
+  const shed = byRank.slice().sort((a,b) =>
+    (cardPoints(a) + (a.suit === trump ? 6 : 0) + a.rank / 10) -
+    (cardPoints(b) + (b.suit === trump ? 6 : 0) + b.rank / 10));
+  return shed[0];
+}
+
+/* A gentle hint for the human: mirror-image of Mira's logic, no mistakes. */
+function hintCard(hand, ledCard, trump){
+  const legal = legalCards(hand, ledCard);
+  if (!ledCard){
+    const boss = legal.filter(c => c.suit !== trump && c.rank === 14);
+    if (boss.length) return {card:boss[0], why:'Lead your Ace of ' + SUITS[boss[0].suit].name + ' — it banks the trick and its bonus points.'};
+    const low = legal.filter(c => c.suit !== trump).sort((a,b) => a.rank - b.rank)[0];
+    if (low) return {card:low, why:'Probe low with the ' + cardName(low) + ' and keep your trumps for later.'};
+    const lowTrump = legal.slice().sort((a,b) => a.rank - b.rank)[0];
+    return {card:lowTrump, why:'Only trumps left — lead your smallest, the ' + cardName(lowTrump) + '.'};
+  }
+  const winners = legal.filter(c => trickWinner(ledCard, c, trump) === 'follower')
+                       .sort((a,b) => (a.suit === trump) - (b.suit === trump) || a.rank - b.rank);
+  if (winners.length){
+    const w = winners[0];
+    return {card:w, why:'The ' + cardName(w) + ' wins this trick as cheaply as possible.'};
+  }
+  const shed = legal.slice().sort((a,b) => cardPoints(a) - cardPoints(b) || a.rank - b.rank)[0];
+  return {card:shed, why:'This trick is lost — shed the ' + cardName(shed) + ' and save your strength.'};
+}
+</script>
+<script>
+/* ---------- sound: tiny WebAudio chimes, no assets ---------- */
+let audioCtx = null;
+function beep(freq, dur, type, gain, when){
+  if (!G.sound) return;
+  try{
+    audioCtx = audioCtx || new (window.AudioContext || window.webkitAudioContext)();
+    const t = audioCtx.currentTime + (when || 0);
+    const o = audioCtx.createOscillator(), g = audioCtx.createGain();
+    o.type = type || 'sine'; o.frequency.value = freq;
+    g.gain.setValueAtTime(gain || 0.06, t);
+    g.gain.exponentialRampToValueAtTime(0.0001, t + (dur || 0.14));
+    o.connect(g).connect(audioCtx.destination); o.start(t); o.stop(t + (dur || 0.14) + 0.02);
+  }catch(e){ /* silence is fine */ }
+}
+const sfx = {
+  play: () => beep(520, .09, 'triangle', .05),
+  win:  () => { beep(660,.12,'triangle',.06); beep(880,.16,'triangle',.06,.09); },
+  lose: () => beep(240, .18, 'sine', .05),
+  lamp: () => [523,659,784,1046].forEach((f,i) => beep(f,.22,'sine',.06,i*.11)),
+  bad:  () => beep(180, .1, 'square', .03),
+};
+
+/* ---------- rendering ---------- */
+function cardEl(card, opts){
+  opts = opts || {};
+  const el = document.createElement('div');
+  el.className = 'card' + (opts.cls ? ' ' + opts.cls : '');
+  const suit = SUITS[card.suit];
+  el.style.color = suit.colour;
+  const pts = cardPoints(card);
+  el.innerHTML =
+    '<div class="corner"><div class="r">' + rankLabel(card.rank) + '</div><div class="s">' + suit.icon + '</div></div>' +
+    '<div class="pip">' + suit.icon + '</div>' +
+    (pts ? '<div class="pts">+' + pts + '</div>' : '') +
+    '<div class="corner br"><div class="r">' + rankLabel(card.rank) + '</div><div class="s">' + suit.icon + '</div></div>';
+  el.title = cardName(card) + (card.suit === G.trump ? ' (trump)' : '');
+  return el;
+}
+function backEl(){
+  const el = document.createElement('div');
+  el.className = 'card back';
+  el.innerHTML = '<div class="pip">🏮</div>';
+  return el;
+}
+function lamps(el, n){
+  el.innerHTML = '';
+  for (let i = 0; i < LANTERNS_TO_WIN; i++){
+    const s = document.createElement('span');
+    s.className = 'lamp' + (i < n ? ' lit' : '');
+    s.textContent = '🏮';
+    el.appendChild(s);
+  }
+}
+function log(msg){
+  const box = $('log');
+  const d = document.createElement('div');
+  d.textContent = msg;
+  box.prepend(d);
+  while (box.children.length > 7) box.lastChild.remove();
+}
+function say(msg){ $('message').textContent = msg; }
+
+function render(){
+  lamps($('myLamps'), G.myLanterns);
+  lamps($('oppLamps'), G.oppLanterns);
+  $('roundStat').textContent = (G.round || '–') + ' / ' + ROUNDS;
+  $('trickStat').textContent = (G.round ? Math.min(HAND_SIZE, G.trick + (G.phase === 'playing' ? 1 : 0)) : '–') + ' / ' + HAND_SIZE;
+  $('myScore').textContent = G.myScore;
+  $('oppScore').textContent = G.oppScore;
+  $('bestScore').textContent = Math.max(G.best, G.myScore);
+  $('myRound').textContent = G.myRoundScore;
+  $('oppRound').textContent = G.oppRoundScore;
+  const trump = SUITS[G.trump];
+  $('trumpIcon').textContent = G.round ? trump.icon : '🏮';
+  $('trumpName').textContent = G.round ? trump.name + ' is trump' : 'Not lit yet';
+  $('trumpName').style.color = G.round ? trump.colour : '';
+  $('myTurn').textContent = (G.phase === 'playing' && !G.busy) ? 'your turn' : '';
+  $('oppTurn').textContent = (G.phase === 'playing' && G.busy) ? 'thinking…' : '';
+
+  const opp = $('oppHand'); opp.innerHTML = '';
+  G.oppHand.forEach((c, i) => {
+    const b = backEl();
+    b.style.transform = 'rotate(' + ((i - (G.oppHand.length - 1) / 2) * 4) + 'deg)';
+    opp.appendChild(b);
+  });
+
+  const mine = $('myHand'); mine.innerHTML = '';
+  const legal = (G.phase === 'playing' && !G.busy) ? legalCards(G.myHand, G.ledBy === 'opp' ? G.ledCard : null) : [];
+  G.myHand.forEach((card, i) => {
+    const isLegal = legal.includes(card);
+    const el = cardEl(card, {cls: G.phase === 'playing' && !G.busy ? (isLegal ? 'legal' : 'illegal') : ''});
+    el.style.transform += '';
+    el.style.rotate = ((i - (G.myHand.length - 1) / 2) * 3.2) + 'deg';
+    if (i === G.focusIdx && G.phase === 'playing') el.classList.add('focused');
+    el.addEventListener('click', () => humanPlay(i, el));
+    mine.appendChild(el);
+  });
+}
+function showSlot(who, card, winner){
+  const slot = $(who === 'me' ? 'mySlot' : 'oppSlot');
+  slot.innerHTML = '';
+  if (!card){ slot.innerHTML = '<div class="slotBox">·</div>'; return; }
+  slot.appendChild(cardEl(card, {cls:'played' + (winner ? ' winner' : '')}));
+}
+function clearSlots(){ showSlot('me', null); showSlot('opp', null); }
+
+/* ---------- match flow ---------- */
+function newMatch(){
+  G.myScore = 0; G.oppScore = 0; G.myLanterns = 0; G.oppLanterns = 0; G.round = 0;
+  $('log').innerHTML = '';
+  log('A new night begins. First to light 3 lanterns.');
+  startRound();
+}
+function startRound(){
+  G.round++;
+  const deck = buildDeck();
+  G.trump = Math.floor(rng() * 4);
+  G.myHand = sortHand(deck.splice(0, HAND_SIZE));
+  G.oppHand = sortHand(deck.splice(0, HAND_SIZE));
+  G.trick = 0; G.myRoundScore = 0; G.oppRoundScore = 0;
+  G.myStreak = 0; G.oppStreak = 0; G.myTricks = 0; G.oppTricks = 0;
+  G.leader = G.round % 2 === 1 ? 'me' : 'opp';
+  G.ledCard = null; G.ledBy = null; G.phase = 'playing'; G.busy = false; G.focusIdx = -1;
+  clearSlots();
+  say('Round ' + G.round + ' — ' + SUITS[G.trump].icon + ' ' + SUITS[G.trump].name + ' is trump. ' +
+      (G.leader === 'me' ? 'You lead.' : 'Mira leads.'));
+  log('Round ' + G.round + ': ' + SUITS[G.trump].name + ' trump, ' + (G.leader === 'me' ? 'you lead.' : 'Mira leads.'));
+  render();
+  if (G.leader === 'opp') miraLeads();
+}
+function miraLeads(){
+  G.busy = true; render();
+  setTimeout(() => {
+    const card = aiChoose(G.oppHand, null, G.trump, G.round);
+    G.oppHand.splice(G.oppHand.indexOf(card), 1);
+    G.ledCard = card; G.ledBy = 'opp'; G.busy = false;
+    showSlot('opp', card); sfx.play();
+    say('Mira leads the ' + cardName(card) + '. Follow ' + SUITS[card.suit].name + ' if you can.');
+    render();
+  }, 650);
+}
+function humanPlay(idx, el){
+  if (G.phase !== 'playing' || G.busy) return;
+  const card = G.myHand[idx];
+  if (!card) return;
+  const led = G.ledBy === 'opp' ? G.ledCard : null;
+  if (!legalCards(G.myHand, led).includes(card)){
+    if (el){ el.classList.remove('shake'); void el.offsetWidth; el.classList.add('shake'); }
+    sfx.bad();
+    say('You must follow ' + SUITS[led.suit].name + ' — pick a glowing card.');
+    return;
+  }
+  G.myHand.splice(idx, 1);
+  showSlot('me', card); sfx.play();
+  if (G.ledBy === 'opp'){
+    resolveTrick(G.ledCard, card, 'opp');
+  } else {
+    G.ledCard = card; G.ledBy = 'me'; G.busy = true; render();
+    say('You lead the ' + cardName(card) + '. Mira is thinking…');
+    setTimeout(() => {
+      const reply = aiChoose(G.oppHand, card, G.trump, G.round);
+      G.oppHand.splice(G.oppHand.indexOf(reply), 1);
+      showSlot('opp', reply); sfx.play();
+      resolveTrick(card, reply, 'me');
+    }, 700);
+  }
+  render();
+}
+function resolveTrick(leadCard, followCard, leaderWho){
+  G.phase = 'resolving'; G.busy = true; G.trick++;
+  const winnerIsLeader = trickWinner(leadCard, followCard, G.trump) === 'leader';
+  const winner = winnerIsLeader ? leaderWho : (leaderWho === 'me' ? 'opp' : 'me');
+  if (winner === 'me'){ G.myStreak++; G.oppStreak = 0; G.myTricks++; }
+  else { G.oppStreak++; G.myStreak = 0; G.oppTricks++; }
+  const streak = winner === 'me' ? G.myStreak : G.oppStreak;
+  const value = trickValue(leadCard, followCard, streak);
+  if (winner === 'me') G.myRoundScore += value; else G.oppRoundScore += value;
+  showSlot('me', leaderWho === 'me' ? leadCard : followCard, winner === 'me');
+  showSlot('opp', leaderWho === 'opp' ? leadCard : followCard, winner === 'opp');
+  const streakNote = streak >= 3 ? ' Streak ×' + streak + ' bonus!' : '';
+  say((winner === 'me' ? 'You win' : 'Mira wins') + ' the trick (+' + value + ').' + streakNote);
+  log((winner === 'me' ? 'You take' : 'Mira takes') + ' trick ' + G.trick + ' (+' + value + ')' +
+      (streak >= 3 ? ' — streak ×' + streak + '!' : ''));
+  if (winner === 'me') sfx.win(); else sfx.lose();
+  render();
+  setTimeout(() => {
+    G.ledCard = null; G.ledBy = null; clearSlots();
+    if (G.myHand.length === 0){ endRound(); return; }
+    G.leader = winner; G.phase = 'playing'; G.busy = false; G.focusIdx = -1;
+    say(winner === 'me' ? 'Your lead.' : 'Mira leads.');
+    render();
+    if (winner === 'opp') miraLeads();
+  }, 1150);
+}
+function endRound(){
+  G.phase = 'roundEnd';
+  G.myScore += G.myRoundScore; G.oppScore += G.oppRoundScore;
+  let roundWinner = null;
+  if (G.myRoundScore > G.oppRoundScore){ roundWinner = 'me'; G.myLanterns++; }
+  else if (G.oppRoundScore > G.myRoundScore){ roundWinner = 'opp'; G.oppLanterns++; }
+  const line = 'Round ' + G.round + ': you ' + G.myRoundScore + ' — Mira ' + G.oppRoundScore + '.';
+  log(line + (roundWinner === 'me' ? ' Lantern lit! 🏮' : roundWinner === 'opp' ? ' Mira lights a lantern.' : ' Dead heat — no lantern.'));
+  say(line + (roundWinner === 'me' ? ' You light a lantern! 🏮' : roundWinner === 'opp' ? ' Mira lights a lantern.' : ' A tie — no lantern lit.'));
+  if (roundWinner === 'me') sfx.lamp();
+  render();
+  const matchOver = G.myLanterns >= LANTERNS_TO_WIN || G.oppLanterns >= LANTERNS_TO_WIN || G.round >= ROUNDS;
+  setTimeout(() => { if (matchOver) endMatch(); else startRound(); }, 2100);
+}
+function endMatch(){
+  G.phase = 'matchEnd';
+  const iWin = G.myLanterns > G.oppLanterns ||
+               (G.myLanterns === G.oppLanterns && G.myScore > G.oppScore);
+  const draw = G.myLanterns === G.oppLanterns && G.myScore === G.oppScore;
+  if (G.myScore > G.best){
+    G.best = G.myScore;
+    try{ localStorage.setItem('lantern-duel-best', String(G.best)); }catch(e){}
+  }
+  if (iWin){
+    G.nightsWon++;
+    try{ localStorage.setItem('lantern-duel-nights', String(G.nightsWon)); }catch(e){}
+    confettiBurst(); sfx.lamp();
+  }
+  $('endEmoji').textContent = draw ? '🌙' : iWin ? '🏮✨🏮' : '🦊';
+  $('endTitle').textContent = draw ? 'A shared night' : iWin ? 'The night is yours' : 'Mira keeps the lanterns';
+  $('endText').textContent = draw
+    ? 'Lantern for lantern, point for point — even Mira looks impressed.'
+    : iWin
+      ? 'Three lanterns glow over the festival, and Mira bows with a grin. Nights won: ' + G.nightsWon + '.'
+      : 'Mira hangs her lanterns high tonight. Shuffle up and take them back.';
+  $('endScore').textContent = 'Lanterns ' + G.myLanterns + ' – ' + G.oppLanterns +
+                              ' · Score ' + G.myScore + ' – ' + G.oppScore;
+  $('endOverlay').hidden = false;
+  render();
+}
+</script>
+<script>
+/* ---------- ambience: stars + drifting lantern glow, confetti ---------- */
+function drawStars(){
+  const cv = $('stars'), ctx = cv.getContext('2d');
+  cv.width = innerWidth; cv.height = innerHeight;
+  for (let i = 0; i < 170; i++){
+    const x = Math.random() * cv.width, y = Math.random() * cv.height * 0.75;
+    const r = Math.random() * 1.5 + 0.3;
+    ctx.globalAlpha = 0.25 + Math.random() * 0.7;
+    ctx.fillStyle = Math.random() < 0.18 ? '#ffd9a0' : '#ffffff';
+    ctx.beginPath(); ctx.arc(x, y, r, 0, 7); ctx.fill();
+  }
+  ctx.globalAlpha = 1;
+  // a string of festival lanterns across the top
+  for (let i = 0; i < 9; i++){
+    const x = (i + 0.5) * cv.width / 9, y = 26 + Math.sin(i * 1.7) * 12;
+    const g = ctx.createRadialGradient(x, y, 2, x, y, 46);
+    g.addColorStop(0, 'rgba(255,190,90,.85)');
+    g.addColorStop(0.35, 'rgba(255,140,60,.35)');
+    g.addColorStop(1, 'rgba(255,140,60,0)');
+    ctx.fillStyle = g; ctx.beginPath(); ctx.arc(x, y, 46, 0, 7); ctx.fill();
+    ctx.font = '24px serif'; ctx.textAlign = 'center'; ctx.fillText('🏮', x, y + 8);
+  }
+}
+function confettiBurst(){
+  const cv = $('confetti'), ctx = cv.getContext('2d');
+  cv.width = innerWidth; cv.height = innerHeight;
+  const colours = ['#ffb347','#ff7847','#ffd34a','#5fd97a','#4ab3ff','#ff6b9d'];
+  const bits = Array.from({length:170}, () => ({
+    x: Math.random() * cv.width, y: -30 - Math.random() * cv.height * 0.4,
+    w: 6 + Math.random() * 7, h: 9 + Math.random() * 9,
+    vy: 2.2 + Math.random() * 3.2, vx: -1.4 + Math.random() * 2.8,
+    rot: Math.random() * 7, vr: -0.14 + Math.random() * 0.28,
+    c: colours[Math.floor(Math.random() * colours.length)],
+  }));
+  const t0 = performance.now();
+  (function frame(now){
+    ctx.clearRect(0, 0, cv.width, cv.height);
+    for (const b of bits){
+      b.x += b.vx; b.y += b.vy; b.rot += b.vr;
+      ctx.save(); ctx.translate(b.x, b.y); ctx.rotate(b.rot);
+      ctx.fillStyle = b.c; ctx.fillRect(-b.w / 2, -b.h / 2, b.w, b.h); ctx.restore();
+    }
+    if (now - t0 < 3400) requestAnimationFrame(frame);
+    else ctx.clearRect(0, 0, cv.width, cv.height);
+  })(t0);
+}
+
+/* ---------- input ---------- */
+function doHint(){
+  if (G.phase !== 'playing' || G.busy){ say('Hints are for your turn — wait for Mira.'); return; }
+  const h = hintCard(G.myHand, G.ledBy === 'opp' ? G.ledCard : null, G.trump);
+  G.focusIdx = G.myHand.indexOf(h.card);
+  say('💡 ' + h.why);
+  log('Hint: ' + h.why);
+  render();
+}
+$('startBtn').addEventListener('click', () => { $('menuOverlay').hidden = true; newMatch(); });
+$('againBtn').addEventListener('click', () => { $('endOverlay').hidden = true; newMatch(); });
+$('closeEndBtn').addEventListener('click', () => { $('endOverlay').hidden = true; });
+$('newBtn').addEventListener('click', () => { $('menuOverlay').hidden = true; $('endOverlay').hidden = true; newMatch(); });
+$('helpBtn').addEventListener('click', () => { $('menuOverlay').hidden = false; });
+$('hintBtn').addEventListener('click', doHint);
+$('soundBtn').addEventListener('click', e => {
+  G.sound = !G.sound;
+  e.currentTarget.textContent = G.sound ? '🔊 Sound on' : '🔇 Sound off';
+});
+document.addEventListener('keydown', e => {
+  if (e.key >= '1' && e.key <= '7'){ humanPlay(Number(e.key) - 1); return; }
+  if (e.key === 'ArrowRight'){ G.focusIdx = Math.min(G.myHand.length - 1, G.focusIdx + 1); render(); }
+  else if (e.key === 'ArrowLeft'){ G.focusIdx = G.focusIdx < 0 ? G.myHand.length - 1 : Math.max(0, G.focusIdx - 1); render(); }
+  else if (e.key === 'Enter' || e.key === ' '){
+    if (!$('menuOverlay').hidden){ $('menuOverlay').hidden = true; newMatch(); }
+    else if (!$('endOverlay').hidden){ $('endOverlay').hidden = true; newMatch(); }
+    else humanPlay(G.focusIdx);
+  }
+  else if (e.key === 'h' || e.key === 'H') doHint();
+  else if (e.key === 'm' || e.key === 'M') $('soundBtn').click();
+  else if (e.key === 'n' || e.key === 'N') $('newBtn').click();
+});
+addEventListener('resize', drawStars);
+
+/* ---------- screenshot poses + self-test (deterministic, seeded) ---------- */
+function pose(name){
+  $('menuOverlay').hidden = name !== 'menu';
+  if (name === 'menu'){ render(); return; }
+  rngState = 20261218;
+  newMatch();
+  if (name === 'play'){
+    // Fast-forward two tricks, then leave Mira's lead on the table for the human.
+    G.busy = true;
+    for (let t = 0; t < 2; t++){
+      const lead = G.leader === 'me'
+        ? G.myHand.splice(0, 1)[0]
+        : G.oppHand.splice(G.oppHand.indexOf(aiChoose(G.oppHand, null, G.trump, G.round)), 1)[0];
+      const followHand = G.leader === 'me' ? G.oppHand : G.myHand;
+      const follow = G.leader === 'me'
+        ? followHand.splice(followHand.indexOf(aiChoose(followHand, lead, G.trump, G.round)), 1)[0]
+        : followHand.splice(followHand.indexOf(legalCards(followHand, lead)[0]), 1)[0];
+      const leaderWho = G.leader;
+      const winner = trickWinner(lead, follow, G.trump) === 'leader' ? leaderWho : (leaderWho === 'me' ? 'opp' : 'me');
+      if (winner === 'me'){ G.myStreak++; G.oppStreak = 0; G.myRoundScore += trickValue(lead, follow, G.myStreak); }
+      else { G.oppStreak++; G.myStreak = 0; G.oppRoundScore += trickValue(lead, follow, G.oppStreak); }
+      G.trick++; G.leader = winner;
+    }
+    G.leader = 'opp';
+    const led = aiChoose(G.oppHand, null, G.trump, G.round);
+    G.oppHand.splice(G.oppHand.indexOf(led), 1);
+    G.ledCard = led; G.ledBy = 'opp'; G.busy = false; G.phase = 'playing';
+    showSlot('opp', led);
+    say('Mira leads the ' + cardName(led) + '. Follow ' + SUITS[led.suit].name + ' if you can.');
+    log('You take trick 1 (+12)'); log('Mira takes trick 2 (+10)');
+    render();
+  }
+  if (name === 'win'){
+    G.myLanterns = 3; G.oppLanterns = 1; G.myScore = 486; G.oppScore = 358;
+    G.round = 4; G.trick = 7; G.myRoundScore = 132; G.oppRoundScore = 88;
+    G.myHand = []; G.oppHand = []; G.phase = 'matchEnd';
+    $('endEmoji').textContent = '🏮✨🏮';
+    $('endTitle').textContent = 'The night is yours';
+    $('endText').textContent = 'Three lanterns glow over the festival, and Mira bows with a grin. Nights won: 1.';
+    $('endScore').textContent = 'Lanterns 3 – 1 · Score 486 – 358';
+    $('endOverlay').hidden = false;
+    render();
+  }
+  if (name === 'round'){
+    G.myLanterns = 1; G.oppLanterns = 1; G.round = 3; G.trick = 4;
+    G.myRoundScore = 58; G.oppRoundScore = 41; G.myScore = 214; G.oppScore = 197;
+    G.myHand = G.myHand.slice(0, 3); G.oppHand = G.oppHand.slice(0, 3);
+    G.myStreak = 3;
+    say('You win the trick (+22). Streak ×3 bonus!');
+    log('You take trick 4 (+22) — streak ×3!');
+    render();
+    showSlot('opp', {suit:G.trump, rank:12}, false);
+    showSlot('me', {suit:G.trump, rank:14}, true);
+  }
+}
+
+function selfTest(){
+  const results = [];
+  const check = (name, ok) => results.push((ok ? 'PASS' : 'FAIL') + ' ' + name);
+  const C = (suit, rank) => ({suit, rank});
+  // trick rules
+  check('higher led suit wins', trickWinner(C(0,10), C(0,13), 1) === 'follower');
+  check('lower led suit loses', trickWinner(C(0,13), C(0,10), 1) === 'leader');
+  check('trump beats led suit', trickWinner(C(0,14), C(1,6), 1) === 'follower');
+  check('off-suit non-trump cannot win', trickWinner(C(0,6), C(2,14), 1) === 'leader');
+  check('higher trump wins', trickWinner(C(1,10), C(1,12), 1) === 'follower');
+  // follow-suit legality
+  const hand = [C(0,7), C(1,9), C(1,14)];
+  check('must follow suit', legalCards(hand, C(1,10)).length === 2);
+  check('void suit may play anything', legalCards(hand, C(3,10)).length === 3);
+  check('leader may play anything', legalCards(hand, null).length === 3);
+  // scoring
+  check('trick value with face cards', trickValue(C(0,14), C(0,13), 1) === 18);
+  check('streak bonus at 3', trickValue(C(0,7), C(0,8), 3) === 15);
+  // deck integrity
+  rngState = 42;
+  const deck = buildDeck();
+  check('deck has 36 unique cards', deck.length === 36 &&
+        new Set(deck.map(c => c.suit + '-' + c.rank)).size === 36);
+  // AI legality + a full simulated match using only the pure logic
+  rngState = 20261218;
+  let simOk = true, roundsPlayed = 0, totalTricks = 0;
+  for (let round = 1; round <= ROUNDS; round++){
+    const d = buildDeck();
+    const trump = Math.floor(rng() * 4);
+    let mine = sortHand(d.splice(0, HAND_SIZE));
+    let hers = sortHand(d.splice(0, HAND_SIZE));
+    let leader = round % 2 === 1 ? 'me' : 'opp';
+    for (let t = 0; t < HAND_SIZE; t++){
+      const leadHand = leader === 'me' ? mine : hers;
+      const followHand = leader === 'me' ? hers : mine;
+      const lead = leader === 'me' ? hintCard(leadHand, null, trump).card
+                                   : aiChoose(leadHand, null, trump, round);
+      if (!leadHand.includes(lead)) simOk = false;
+      leadHand.splice(leadHand.indexOf(lead), 1);
+      const follow = leader === 'me' ? aiChoose(followHand, lead, trump, round)
+                                     : hintCard(followHand, lead, trump).card;
+      if (!legalCards(followHand, lead).includes(follow)) simOk = false;
+      followHand.splice(followHand.indexOf(follow), 1);
+      const winner = trickWinner(lead, follow, trump) === 'leader' ? leader : (leader === 'me' ? 'opp' : 'me');
+      leader = winner; totalTricks++;
+    }
+    if (mine.length || hers.length) simOk = false;
+    roundsPlayed++;
+  }
+  check('full 5-round match simulates legally', simOk && roundsPlayed === 5 && totalTricks === 35);
+  // hint sanity
+  const h = hintCard([C(0,7), C(0,14), C(1,6)], C(0,13), 1);
+  check('hint wins cheaply when able', h.card.rank === 14 && h.card.suit === 0);
+  const passed = results.filter(r => r.startsWith('PASS')).length;
+  document.title = 'TEST ' + passed + '/' + results.length;
+  const pre = document.createElement('pre');
+  pre.id = 'testResults';
+  pre.textContent = results.join('\n');
+  pre.style.cssText = 'position:fixed;inset:auto 12px 12px auto;z-index:99;background:#111;color:#7f7;' +
+                      'padding:14px 18px;border-radius:12px;font-size:15px;line-height:1.5';
+  document.body.appendChild(pre);
+  return results;
+}
+
+drawStars();
+render();
+if (params.get('shot')) pose(params.get('shot'));
+if (params.get('test')) selfTest();
+window.__lanternDuel = {G, legalCards, trickWinner, trickValue, aiChoose, hintCard, buildDeck, newMatch, selfTest};
+</script>
+</body>
+</html>
